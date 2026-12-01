@@ -25,7 +25,7 @@ class CourierController extends Controller
         $user = Auth::user();
 
         $couriersQuery = User::with('customers')
-            ->where('region_id', $user->region_id)
+            ->when(! $user->isOwner(), fn ($query) => $query->where('region_id', $user->region_id))
             ->whereHas('roles', fn($query) => $query->where('name', 'kurir'))
             ->when($search, function ($query, $searchTerm) {
                 $query->where(function ($q) use ($searchTerm) {
@@ -62,7 +62,10 @@ class CourierController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:' . User::class],
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
+            'region_id' => 'nullable|exists:regions,id',
         ]);
+
+        abort_unless(Auth::user()->isOwner() || ! $request->filled('region_id'), 403, 'AKSES DITOLAK');
 
         if ($validator->fails()) {
             return redirect()->route('admin.couriers.index')
@@ -75,7 +78,9 @@ class CourierController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
-            'region_id' => Auth::user()->region_id,
+            'region_id' => Auth::user()->isOwner() && $request->filled('region_id')
+                ? $request->integer('region_id')
+                : Auth::user()->region_id,
         ]);
 
         $user->assignRole('kurir');
@@ -88,7 +93,7 @@ class CourierController extends Controller
      */
     public function update(Request $request, User $courier)
     {
-        if ($courier->region_id !== Auth::user()->region_id) {
+        if (! Auth::user()->canAccessRegion($courier->region_id)) {
             abort(403, 'AKSES DITOLAK');
         }
 
@@ -122,7 +127,7 @@ class CourierController extends Controller
      */
     public function updateNote(Request $request, User $courier)
     {
-        if ($courier->region_id !== Auth::user()->region_id) {
+        if (! Auth::user()->canAccessRegion($courier->region_id)) {
             abort(403, 'AKSES DITOLAK');
         }
 
@@ -142,7 +147,7 @@ class CourierController extends Controller
      */
     public function destroy(User $courier)
     {
-        if ($courier->region_id !== Auth::user()->region_id) {
+        if (! Auth::user()->canAccessRegion($courier->region_id)) {
             abort(403, 'AKSES DITOLAK');
         }
 
@@ -158,7 +163,7 @@ class CourierController extends Controller
      */
     public function performanceData(Request $request, User $courier)
     {
-        if ($courier->region_id !== Auth::user()->region_id) {
+        if (! Auth::user()->canAccessRegion($courier->region_id)) {
             abort(403, 'AKSES DITOLAK');
         }
 

@@ -64,6 +64,22 @@ class User extends Authenticatable
         'profile_photo_url',
     ];
 
+    public function isOwner(): bool
+    {
+        return $this->hasRole('owner')
+            || $this->hasRole('super_admin')
+            || $this->hasRole('Super Admin');
+    }
+
+    public function canAccessRegion($regionId): bool
+    {
+        if ($this->isOwner()) {
+            return true;
+        }
+
+        return $regionId !== null && (int) $regionId === (int) $this->region_id;
+    }
+
     /**
      * Secara otomatis mengubah atribut 'name' menjadi format Title Case
      * sebelum menyimpannya ke database.

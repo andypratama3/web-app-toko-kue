@@ -22,8 +22,11 @@ class RegionController extends Controller
      */
     public function index()
     {
-        $regions = Region::orderBy('name')->get();
-        $ownRegionId = Auth::user()->region_id;
+        $user = Auth::user();
+        $regions = $user->isOwner()
+            ? Region::orderBy('name')->get()
+            : Region::whereKey($user->region_id)->get();
+        $ownRegionId = $user->region_id;
 
         return view('dashboard.admin.regions.index', compact('regions', 'ownRegionId'));
     }
@@ -34,7 +37,7 @@ class RegionController extends Controller
      */
     public function update(Request $request, Region $region)
     {
-        if ($region->id !== Auth::user()->region_id) {
+        if (! Auth::user()->canAccessRegion($region->id)) {
             abort(403, 'AKSES DITOLAK');
         }
 
@@ -100,7 +103,7 @@ class RegionController extends Controller
      */
     public function sendTest(Region $region, AdminNotificationRouterService $router)
     {
-        if ($region->id !== Auth::user()->region_id) {
+        if (! Auth::user()->canAccessRegion($region->id)) {
             abort(403, 'AKSES DITOLAK');
         }
 

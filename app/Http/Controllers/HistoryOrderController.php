@@ -22,13 +22,13 @@ class HistoryOrderController extends Controller
     {
         // Pastikan admin/kurir hanya bisa mengakses order yang relevan dengan mereka
         $user = Auth::user();
-        if ($user->hasRole('admin') && $user->region_id !== $order->region_id) {
+        if ($user->hasRole('admin') && ! $user->canAccessRegion($order->region_id)) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
         if ($user->hasRole('kurir') && $order->created_by_user_id !== $user->id) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
-        if (!$user->hasRole('admin') && !$user->hasRole('kurir')) {
+        if (! $user->hasRole('admin') && ! $user->hasRole('kurir') && ! $user->isOwner()) {
             return response()->json(['message' => 'Akses ditolak.'], 403);
         }
 
@@ -124,8 +124,10 @@ class HistoryOrderController extends Controller
             'returns.returnedProducts.product',
             'returns.returnedProducts.variant',
         ]);
-        if ($user && $user->hasRole('admin')) {
-            $query->where('region_id', $user->region_id);
+        if ($user && ($user->hasRole('admin') || $user->isOwner())) {
+            if (! $user->isOwner()) {
+                $query->where('region_id', $user->region_id);
+            }
         } elseif ($user && $user->hasRole('kurir')) {
             $query->where('created_by_user_id', $user->id);
         } else {
@@ -161,7 +163,11 @@ class HistoryOrderController extends Controller
         DB::beginTransaction();
 
         try {
-            $order = Order::where('region_id', $admin->region_id)->with('returns')->findOrFail($id);
+            $orderQuery = Order::with('returns');
+            if (! $admin->isOwner()) {
+                $orderQuery->where('region_id', $admin->region_id);
+            }
+            $order = $orderQuery->findOrFail($id);
 
             // 1. Hapus bukti pembayaran utama
             if ($order->payment_proof) {
@@ -220,8 +226,10 @@ class HistoryOrderController extends Controller
 
         // Query dasar - tambahkan eager load 'returns'
         $ordersQuery = Order::with(['customer', 'createdBy', 'returns' => fn($q) => $q->where('status', '!=', 'ditolak')->latest()])
-            ->where('status', 'diverifikasi_admin')
-            ->where('region_id', $user->region_id);
+            ->where('status', 'diverifikasi_admin');
+        if (! $user->isOwner()) {
+            $ordersQuery->where('region_id', $user->region_id);
+        }
 
         // Terapkan filter bulan dan tahun
         $ordersQuery->whereMonth('created_at', $selectedMonth)
@@ -256,7 +264,7 @@ class HistoryOrderController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
-        $role = $user->hasRole('admin') ? 'admin' : 'kurir';
+        $role = ($user->hasRole('admin') || $user->isOwner()) ? 'admin' : 'kurir';
 
         $selectedMonth = $request->input('month', now()->format('m'));
         $selectedYear = $request->input('year', now()->format('Y'));
@@ -284,7 +292,9 @@ class HistoryOrderController extends Controller
             ->where('status', 'diverifikasi_admin');
 
         if ($role === 'admin') {
-            $ordersQuery->where('region_id', $user->region_id);
+            if (! $user->isOwner()) {
+                $ordersQuery->where('region_id', $user->region_id);
+            }
         } else { // Untuk kurir
             $ordersQuery->where('created_by_user_id', $user->id);
         }

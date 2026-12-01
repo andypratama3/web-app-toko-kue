@@ -29,7 +29,7 @@ class CustomerController extends Controller
     public function downloadRekap(Request $request, Customer $customer)
     {
         $user = Auth::user();
-        if (!$user->hasRole('admin') || $customer->region_id !== $user->region_id) {
+        if (! ($user->hasRole('admin') || $user->isOwner()) || ! $user->canAccessRegion($customer->region_id)) {
             abort(403, 'AKSES DITOLAK');
         }
 
@@ -136,7 +136,10 @@ class CustomerController extends Controller
         $search = $request->input('search');
 
         // Mulai query dengan filter region dasar
-        $customersQuery = Customer::where('region_id', $user->region_id);
+        $customersQuery = Customer::query();
+        if (! $user->isOwner()) {
+            $customersQuery->where('region_id', $user->region_id);
+        }
 
         // JIKA USER ADALAH KURIR, tambahkan filter tambahan agar hanya melihat data yang diinputnya sendiri
         if ($user->hasRole('kurir')) {
@@ -157,8 +160,12 @@ class CustomerController extends Controller
         $customers = $customersQuery->latest()->paginate(10);
         $customerCategories = CustomerCategory::all();
         $couriers = [];
-        if ($user->hasRole('admin')) {
-            $couriers = User::role('kurir')->where('region_id', $user->region_id)->get();
+        if ($user->hasRole('admin') || $user->isOwner()) {
+            $couriersQuery = User::role('kurir');
+            if (! $user->isOwner()) {
+                $couriersQuery->where('region_id', $user->region_id);
+            }
+            $couriers = $couriersQuery->get();
         }
 
         // if ($request->ajax()) {
@@ -176,7 +183,7 @@ class CustomerController extends Controller
         // }
 
         if ($request->ajax()) {
-            $viewPath = $user->hasRole('admin') ? 'dashboard.admin.customers.' : 'dashboard.kurir.customers.';
+            $viewPath = ($user->hasRole('admin') || $user->isOwner()) ? 'dashboard.admin.customers.' : 'dashboard.kurir.customers.';
 
             // PERBAIKAN 1: Tambahkan $couriers ke $viewData
             $viewData = compact('customers', 'customerCategories', 'couriers');
@@ -184,18 +191,18 @@ class CustomerController extends Controller
             $desktopHtml = view($viewPath . '_table_rows', $viewData)->render();
 
             // PERBAIKAN 2: Tentukan path modal secara dinamis berdasarkan role
-            $modalViewPath = $user->hasRole('admin') ? 'dashboard.admin.customers._modals' : 'dashboard.kurir.customers._modals';
+            $modalViewPath = ($user->hasRole('admin') || $user->isOwner()) ? 'dashboard.admin.customers._modals' : 'dashboard.kurir.customers._modals';
             $modalsHtml = view($modalViewPath, $viewData)->render();
 
             $response = ['desktop_html' => $desktopHtml, 'modals_html' => $modalsHtml];
 
-            if (!$user->hasRole('admin')) {
+            if (! $user->hasRole('admin') && ! $user->isOwner()) {
                 $response['mobile_html'] = view($viewPath . '_card_view', $viewData)->render();
             }
             return response()->json($response);
         }
 
-        $view = $user->hasRole('admin') ? 'dashboard.admin.customers.index' : 'dashboard.kurir.customers.index';
+        $view = ($user->hasRole('admin') || $user->isOwner()) ? 'dashboard.admin.customers.index' : 'dashboard.kurir.customers.index';
         return view($view, compact('customers', 'customerCategories', 'couriers'));
     }
 
@@ -215,15 +222,20 @@ class CustomerController extends Controller
             'opening_hours' => 'nullable|string|max:255',
             'payment_type' => 'nullable|string|max:255',
             'note' => 'nullable|string',
+            'region_id' => 'nullable|exists:regions,id',
         ], ['phone.unique' => 'Nomor telepon ini sudah terdaftar di region Anda.']);
 
-        $routeName = $user->hasRole('admin') ? 'admin.customers.index' : 'kurir.customers.index';
+        abort_unless($user->isOwner() || ! $request->filled('region_id'), 403, 'AKSES DITOLAK');
+
+        $routeName = ($user->hasRole('admin') || $user->isOwner()) ? 'admin.customers.index' : 'kurir.customers.index';
         if ($validator->fails()) {
             return redirect()->route($routeName)->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
         }
 
         Customer::create(array_merge($request->all(), [
-            'region_id' => $user->region_id,
+            'region_id' => $user->isOwner() && $request->filled('region_id')
+                ? $request->integer('region_id')
+                : $user->region_id,
             'added_by_user_id' => $user->id, // ID kurir yang menginput otomatis tersimpan
         ]));
 
@@ -239,7 +251,7 @@ class CustomerController extends Controller
             abort(403, 'AKSES DITOLAK: Anda tidak memiliki izin untuk mengubah data customer ini.');
         }
         // Admin hanya diperiksa regionnya
-        if ($user->hasRole('admin') && $customer->region_id !== $user->region_id) {
+        if ($user->hasRole('admin') && ! $user->canAccessRegion($customer->region_id)) {
             abort(403, 'AKSES DITOLAK');
         }
 
@@ -258,7 +270,7 @@ class CustomerController extends Controller
             'note' => 'nullable|string',
         ], ['phone.unique' => 'Nomor telepon ini sudah terdaftar untuk customer lain.']);
 
-        $routeName = $user->hasRole('admin') ? 'admin.customers.index' : 'kurir.customers.index';
+        $routeName = ($user->hasRole('admin') || $user->isOwner()) ? 'admin.customers.index' : 'kurir.customers.index';
         if ($validator->fails()) {
             return redirect()->route($routeName)->withErrors($validator)->withInput()->with('error', 'Gagal memperbarui data. ' . $validator->errors()->first());
         }
@@ -276,14 +288,14 @@ class CustomerController extends Controller
         if ($user->hasRole('kurir') && $customer->added_by_user_id !== $user->id) {
             abort(403, 'AKSES DITOLAK');
         }
-        if ($user->hasRole('admin') && $customer->region_id !== $user->region_id) {
+        if ($user->hasRole('admin') && ! $user->canAccessRegion($customer->region_id)) {
             abort(403, 'AKSES DITOLAK');
         }
 
         $request->validate(['note' => 'nullable|string']);
         $customer->update(['note' => $request->note]);
 
-        $routeName = $user->hasRole('admin') ? 'admin.customers.index' : 'kurir.customers.index';
+        $routeName = ($user->hasRole('admin') || $user->isOwner()) ? 'admin.customers.index' : 'kurir.customers.index';
         return redirect()->route($routeName)->with('success', 'Catatan untuk "' . $customer->name . '" berhasil diperbarui.');
     }
 
@@ -294,21 +306,23 @@ class CustomerController extends Controller
         if ($user->hasRole('kurir') && $customer->added_by_user_id !== $user->id) {
             abort(403, 'AKSES DITOLAK');
         }
-        if ($user->hasRole('admin') && $customer->region_id !== $user->region_id) {
+        if ($user->hasRole('admin') && ! $user->canAccessRegion($customer->region_id)) {
             abort(403, 'AKSES DITOLAK');
         }
 
         $customerName = $customer->name;
         $customer->delete();
 
-        $routeName = $user->hasRole('admin') ? 'admin.customers.index' : 'kurir.customers.index';
+        $routeName = ($user->hasRole('admin') || $user->isOwner()) ? 'admin.customers.index' : 'kurir.customers.index';
         return redirect()->route($routeName)->with('success', 'Customer "' . $customerName . '" berhasil dihapus.');
     }
 
     public function toggleFlag(Request $request, Customer $customer)
     {
-        // Fitur ini hanya untuk Admin
-        if (!Auth::user()->hasRole('admin')) abort(403, 'AKSES DITOLAK');
+        $user = Auth::user();
+        if (! ($user->hasRole('admin') || $user->isOwner()) || ! $user->canAccessRegion($customer->region_id)) {
+            abort(403, 'AKSES DITOLAK');
+        }
 
         $customer->is_flagged = !$customer->is_flagged;
         $customer->save();

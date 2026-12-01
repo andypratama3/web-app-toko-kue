@@ -489,7 +489,6 @@ class OrderBotService
             $this->resetContextPreservingCity($conversation);
             $conversation->update([
                 'current_state' => OrderBotConversationState::WELCOME_SENT->value,
-                'status' => 'active',
             ]);
             $this->sendWelcomeMessage($conversation);
 
@@ -576,7 +575,6 @@ class OrderBotService
         }
         $conversation->update([
             'current_state' => OrderBotConversationState::WELCOME_SENT->value,
-            'status' => 'active',
         ]);
 
         Log::channel('whatsapp')->info('🔄 Stale conversation reset', [

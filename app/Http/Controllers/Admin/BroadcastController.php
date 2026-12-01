@@ -20,11 +20,7 @@ class BroadcastController extends Controller
         $user = Auth::user();
 
         $broadcasts = WhatsAppBroadcast::with(['template', 'creator', 'region'])
-            ->when($user->region_id, function ($query, $regionId) {
-                $query->where(function ($q) use ($regionId) {
-                    $q->where('region_id', $regionId)->orWhereNull('region_id');
-                });
-            })
+            ->when(! $user->isOwner(), fn ($query) => $query->where('region_id', $user->region_id))
             ->when($request->status, fn ($query, $status) => $query->where('status', $status))
             ->latest()
             ->paginate(15)
@@ -45,7 +41,9 @@ class BroadcastController extends Controller
         }
 
         $categories = CustomerCategory::orderBy('name')->get();
-        $regions = \App\Models\Region::orderBy('name')->get();
+        $regions = Auth::user()->isOwner()
+            ? \App\Models\Region::orderBy('name')->get()
+            : \App\Models\Region::whereKey(Auth::user()->region_id)->get();
 
         return view('dashboard.admin.broadcast.create', compact('templates', 'categories', 'regions'));
     }
@@ -67,6 +65,10 @@ class BroadcastController extends Controller
         $regionRaw = $validated['region_id'] ?? null;
         if ($regionRaw && (int) $regionRaw !== 0 && ! \App\Models\Region::whereKey((int) $regionRaw)->exists()) {
             return back()->withErrors(['region_id' => 'Cabang tidak valid.'])->withInput();
+        }
+
+        if (! Auth::user()->isOwner() && $regionRaw !== null && (int) $regionRaw !== (int) Auth::user()->region_id) {
+            return back()->withErrors(['region_id' => 'Anda hanya bisa membuat broadcast untuk kota sendiri.'])->withInput();
         }
 
         $template = WhatsAppTemplate::findOrFail($validated['whatsapp_template_id']);
@@ -91,9 +93,9 @@ class BroadcastController extends Controller
 
         // region_id "0" berarti semua cabang; null → cabang admin (default)
         $regionRaw = $validated['region_id'] ?? null;
-        $regionId = ($regionRaw && (int) $regionRaw !== 0)
-            ? (int) $regionRaw
-            : ((int) $regionRaw === 0 ? null : auth()->user()->region_id);
+        $regionId = Auth::user()->isOwner()
+            ? (($regionRaw !== null && (int) $regionRaw !== 0) ? (int) $regionRaw : null)
+            : Auth::user()->region_id;
 
         $filter = [
             'region_id' => $regionId,
@@ -235,9 +237,7 @@ class BroadcastController extends Controller
     {
         $user = Auth::user();
 
-        if ($broadcast->region_id && $broadcast->region_id !== $user->region_id) {
-            abort(403);
-        }
+        abort_unless($user->canAccessRegion($broadcast->region_id), 403);
 
         $broadcast->load(['template', 'creator', 'region']);
 
@@ -272,8 +272,14 @@ class BroadcastController extends Controller
      */
     public function previewCount(Request $request, WhatsAppBroadcastService $service)
     {
+        $user = Auth::user();
+        $requestedRegionRaw = $request->input('region_id');
+        $requestedRegion = $user->isOwner()
+            ? (is_numeric($requestedRegionRaw) && (int) $requestedRegionRaw !== 0 ? (int) $requestedRegionRaw : null)
+            : $user->region_id;
+
         $count = $service->countRecipients([
-            'region_id' => $request->integer('region_id', 0) ?: null,
+            'region_id' => $requestedRegion,
             'customer_category_id' => $request->integer('customer_category_id', 0) ?: null,
             'only_opt_in' => $request->boolean('only_opt_in'),
         ]);
@@ -313,9 +319,7 @@ class BroadcastController extends Controller
     {
         $user = Auth::user();
 
-        if ($broadcast->region_id && $broadcast->region_id !== $user->region_id) {
-            abort(403);
-        }
+        abort_unless($user->canAccessRegion($broadcast->region_id), 403);
 
         if ($broadcast->status !== 'queued' && $broadcast->status !== 'processing') {
             return back()->with('warning', 'Broadcast sudah selesai dan tidak bisa dibatalkan.');

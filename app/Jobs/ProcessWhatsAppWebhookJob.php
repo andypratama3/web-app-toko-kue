@@ -215,15 +215,12 @@ class ProcessWhatsAppWebhookJob implements ShouldQueue
 
         $conversation->incrementMessageCount();
 
-        WhatsAppMessageReceived::dispatch($savedMessage, $conversation->phone_number, $content ?? '');
-
         Log::channel('whatsapp')->info('📩 Incoming message', [
             'phone' => $phone,
             'type' => $messageType,
             'content' => substr($content ?? '', 0, 100),
             'state' => $conversation->current_state,
         ]);
-
         // Atribusi cabang DUA tahap: sebelum bot (sumber customer/alamat lama agar
         // katalog & ongkir pesan ini memakai cabang yang benar) + sesudah bot
         // (bot baru saja bisa menulis alamat baru di context).
@@ -236,6 +233,10 @@ class ProcessWhatsAppWebhookJob implements ShouldQueue
         } else {
             $botService->handleMessage($conversation, $content ?? '', $messageData);
         }
+
+        // Dispatch setelah bot berjalan: listener membaca current_state final
+        // (mis. ESCALATED_TO_HUMAN) agar notifikasi admin terpicu.
+        WhatsAppMessageReceived::dispatch($savedMessage, $conversation->phone_number, $content ?? '');
 
         $this->regionResolver->apply($conversation->refresh());
     }

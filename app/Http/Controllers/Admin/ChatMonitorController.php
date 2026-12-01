@@ -14,29 +14,32 @@ use Illuminate\Support\Facades\Auth;
 
 class ChatMonitorController extends Controller
 {
-    /**
-     * Cabang yang sedang difilter. Tanpa parameter eksplisit, admin
-     * melihat percakapan cabangnya sendiri. "all" melihat semua cabang
-     * karena satu nomor WhatsApp dipakai bersama.
-     */
     protected function resolveRegionFilter(Request $request): ?int
     {
+        $user = Auth::user();
         $requested = $request->query('region');
 
-        if ($requested === null || $requested === '' || $requested === 'all') {
-            return $request->has('region') && $requested === 'all'
-                ? null
-                : Auth::user()?->region_id;
+        if ($requested === 'all') {
+            return $user?->isOwner() ? null : $user?->region_id;
         }
 
-        if (! ctype_digit((string) $requested)) {
-            return Auth::user()?->region_id;
+        if ($requested === null || $requested === '' || ! ctype_digit((string) $requested)) {
+            return $user?->region_id;
         }
 
-        $exists = Region::where('id', (int) $requested)->exists();
+        $regionId = (int) $requested;
+        if (! Region::whereKey($regionId)->exists() || ! $user?->canAccessRegion($regionId)) {
+            return $user?->region_id;
+        }
 
-        return $exists ? (int) $requested : Auth::user()?->region_id;
+        return $regionId;
     }
+
+    protected function authorizeConversation(WhatsAppConversation $conversation): void
+    {
+        abort_unless(Auth::user()?->canAccessRegion($conversation->region_id), 403, 'AKSES DITOLAK');
+    }
+
 
     public function index(Request $request, ConversationRegionResolver $regionResolver)
     {
@@ -62,23 +65,26 @@ class ChatMonitorController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $regions = Region::orderBy('name')->get();
+        $user = Auth::user();
+        $regions = $user?->isOwner()
+            ? Region::orderBy('name')->get()
+            : Region::whereKey($user?->region_id)->get();
 
         return view('dashboard.admin.chat.index', compact('conversations', 'regions', 'regionId'));
     }
 
-    /**
-     * Pencabutan percakapan. Satu nomor WhatsApp dipakai semua cabang,
-     * jadi admin tetap boleh membalas percakapan cabang lain.
-     */
     public function updateRegion(
         Request $request,
         WhatsAppConversation $conversation,
         ConversationRegionResolver $regionResolver
     ) {
+        $this->authorizeConversation($conversation);
+
         $data = $request->validate([
             'region_id' => ['required', 'integer', 'exists:regions,id'],
         ]);
+
+        abort_unless(Auth::user()?->canAccessRegion((int) $data['region_id']), 403, 'AKSES DITOLAK');
 
         $regionResolver->assignManually($conversation, (int) $data['region_id']);
 
@@ -87,6 +93,7 @@ class ChatMonitorController extends Controller
 
     public function show(WhatsAppConversation $conversation)
     {
+        $this->authorizeConversation($conversation);
 
         $conversation->load(['customer', 'region', 'messages' => function ($query) {
             $query->orderBy('created_at', 'asc');
@@ -97,6 +104,7 @@ class ChatMonitorController extends Controller
 
     public function reply(WhatsAppConversation $conversation, Request $request, WhatsappMetaService $metaService)
     {
+        $this->authorizeConversation($conversation);
 
         $request->validate(['message' => 'required|string|max:4096']);
 
@@ -132,6 +140,7 @@ class ChatMonitorController extends Controller
 
     public function closeConversation(WhatsAppConversation $conversation)
     {
+        $this->authorizeConversation($conversation);
 
         $conversation->update(['status' => 'closed']);
 
@@ -140,6 +149,7 @@ class ChatMonitorController extends Controller
 
     public function escalateConversation(WhatsAppConversation $conversation)
     {
+        $this->authorizeConversation($conversation);
 
         $conversation->update([
             'status' => 'active',
@@ -151,6 +161,7 @@ class ChatMonitorController extends Controller
 
     public function resumeConversation(WhatsAppConversation $conversation)
     {
+        $this->authorizeConversation($conversation);
 
         $conversation->update([
             'status' => 'active',

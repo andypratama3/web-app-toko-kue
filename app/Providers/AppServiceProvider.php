@@ -36,7 +36,10 @@ class AppServiceProvider extends ServiceProvider
             $rejectedOrdersCount = 0;
             $verifiedOrdersCount = 0;
 
-            if ($user->hasRole('admin') && $user->region_id) {
+            if ($user->isOwner()) {
+                $newOrdersCount = Order::where('status', 'baru')->count();
+                $verifiedOrdersCount = Order::where('status', 'menunggu_verifikasi_admin')->count();
+            } elseif ($user->hasRole('admin') && $user->region_id) {
                 $newOrdersCount = Order::where('region_id', $user->region_id)
                     ->where('status', 'baru')
                     ->count();

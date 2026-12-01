@@ -16,6 +16,7 @@ use App\Http\Controllers\KurirDashboardController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReturnController;
 use App\Models\Product;
+use App\Models\Region;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -68,7 +69,6 @@ Route::post('/logout', function (Request $request) {
 Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
-    'verified',
 ])->group(function () {
 
     // ---------- PENGALIHAN DASHBOARD UTAMA ----------//
@@ -78,12 +78,14 @@ Route::middleware([
             return redirect()->route('login');
         }
 
-        $regionSlug = optional($user->region)->name ? strtolower($user->region->name) : null;
+        $region = $user->region
+            ?? ($user->isOwner() ? Region::where('is_active', true)->first() : null);
+        $regionSlug = $region?->slug;
         if (! $regionSlug) {
             abort(403, 'User tidak memiliki region yang valid.');
         }
 
-        if ($user->hasRole('admin')) {
+        if ($user->hasRole('admin') || $user->isOwner()) {
             return redirect()->route('admin.dashboard', ['region' => $regionSlug]);
         } elseif ($user->hasRole('kurir')) {
             return redirect()->route('kurir.dashboard', ['region' => $regionSlug]);
@@ -92,9 +94,9 @@ Route::middleware([
     })->name('dashboard');
 
     // ---------- RUTE ADMIN ----------//
-    Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
+    Route::prefix('admin')->name('admin.')->middleware('role:admin|owner|super_admin')->group(function () {
         Route::get('peforma-kurir/export/pdf', [PeformaKurirController::class, 'exportPdf'])->name('peforma-kurir.export.pdf');
-        Route::get('peforma-kurir/export/{id}/pdf', [PeformaKurirController::class, 'exportPdfByCourier']);
+        Route::get('peforma-kurir/export/{id}/pdf', [PeformaKurirController::class, 'exportPdfByCourier'])->name('peforma-kurir.export.byCourier');
         Route::get('peforma-customer/export/pdf', [PeformaCustomerController::class, 'exportPdf'])->name('peforma-customer.export.pdf');
         Route::get('dashboard/{region}', [AdminDashboardController::class, 'index'])->name('dashboard');
 
@@ -126,7 +128,7 @@ Route::middleware([
         Route::post('orders/{id}/verify', [AdminOrderController::class, 'verify'])->name('orders.verify');
         Route::post('orders/{id}/verify-payment', [AdminOrderController::class, 'verifyPayment'])->name('orders.verifyPayment');
         Route::post('orders/{id}/upload-proof', [AdminOrderController::class, 'uploadProof'])->name('orders.uploadProof');
-        Route::post('orders/{id}/reject', [AdminOrderController::class, 'reject']);
+        Route::post('orders/{id}/reject', [AdminOrderController::class, 'reject'])->name('orders.reject');
         Route::post('orders/{id}/assign', [AdminOrderController::class, 'assign'])->name('orders.assign');
         Route::delete('orders/{id}', [AdminOrderController::class, 'destroy'])->name('orders.destroy');
 
@@ -135,7 +137,7 @@ Route::middleware([
         Route::get('historys/{order}/invoice', [HistoryOrderController::class, 'invoice'])->name('historys.invoice');
         Route::get('historys/{order}/download', [HistoryOrderController::class, 'downloadInvoice'])->name('historys.download');
         // Endpoint JSON untuk detail history pesanan (untuk modal show)
-        Route::get('historys/{order}/details', [HistoryOrderController::class, 'details'])->name('admin.historys.details'); // [!code ++]
+        Route::get('historys/{order}/details', [HistoryOrderController::class, 'details'])->name('historys.details');
         Route::get('historys/export-pdf', [HistoryOrderController::class, 'downloadHistoryPdf'])->name('historys.export.pdf');
         Route::delete('historys/{id}', [HistoryOrderController::class, 'destroy'])->name('historys.destroy');
 
@@ -249,7 +251,7 @@ Route::middleware([
     });
 
     // ---------- DELIVERY ZONES CRUD (admin/super admin) ----------//
-    Route::middleware(['role:admin|super_admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::middleware(['role:admin|owner|super_admin'])->prefix('admin')->name('admin.')->group(function () {
         Route::resource('delivery-zones', \App\Http\Controllers\Admin\DeliveryZoneController::class);
     });
 });

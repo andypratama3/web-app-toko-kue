@@ -66,7 +66,7 @@ class AdminChatReplyTest extends TestCase
         $this->assertSame(2, $this->conversation->fresh()->message_count);
     }
 
-    public function test_admin_can_reply_to_conversation_of_another_branch(): void
+    public function test_admin_cannot_reply_to_conversation_of_another_branch(): void
     {
         Http::fake([
             'graph.facebook.com/*' => Http::response(['messages' => [['id' => 'wamid_cross_region']]], 200),
@@ -82,10 +82,9 @@ class AdminChatReplyTest extends TestCase
 
         $this->actingAs($this->admin)
             ->post(route('admin.chat.reply', $otherConversation->id), ['message' => 'Halo'])
-            ->assertRedirect()
-            ->assertSessionHasNoErrors();
+            ->assertForbidden();
 
-        $this->assertDatabaseHas('whatsapp_messages', [
+        $this->assertDatabaseMissing('whatsapp_messages', [
             'conversation_id' => $otherConversation->id,
             'whatsapp_message_id' => 'wamid_cross_region',
         ]);

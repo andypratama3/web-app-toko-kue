@@ -20,13 +20,14 @@ class AdminDashboardController extends Controller
     {
         $admin = Auth::user();
 
-        if (!$admin->hasRole('admin')) {
+        if (!$admin->hasRole('admin') && !$admin->isOwner()) {
             abort(403, 'AKSES DITOLAK');
         }
 
         // ===== TRACK VISITOR =====
         $visitFilter = $request->input('visit_filter', 'last_7_days');
         $year = now()->year;
+        $monthFilter = $request->input('month', now()->month);
 
         $activeMonth = $monthFilter ?? now()->month;
 
@@ -138,6 +139,9 @@ class AdminDashboardController extends Controller
 
 
         $regionModel = Region::where('slug', $region)->firstOrFail();
+        if (!$admin->canAccessRegion($regionModel->id)) {
+            abort(403, 'AKSES DITOLAK');
+        }
         $regionId = $regionModel->id;
 
         // --- DATA UTAMA UNTUK HARI INI ---
@@ -218,16 +222,20 @@ class AdminDashboardController extends Controller
         }
 
         // 3. Total avg: bulan ini vs bulan lalu
+        $monthExpression = DB::connection()->getDriverName() === 'sqlite'
+            ? "CAST(strftime('%m', created_at) AS INTEGER) as month"
+            : 'MONTH(created_at) as month';
+
         $avgSalesPerMonth = Order::where('region_id', $regionId)
             ->whereYear('created_at', now()->year)
-            ->selectRaw('MONTH(created_at) as month, COUNT(*) as total')
+            ->selectRaw($monthExpression.', COUNT(*) as total')
             ->groupBy('month')
             ->get()
             ->avg('total');
 
         $avgSalesLastYear = Order::where('region_id', $regionId)
             ->whereYear('created_at', now()->subYear()->year)
-            ->selectRaw('MONTH(created_at) as month, COUNT(*) as total')
+            ->selectRaw($monthExpression.', COUNT(*) as total')
             ->groupBy('month')
             ->get()
             ->avg('total');
@@ -416,7 +424,7 @@ class AdminDashboardController extends Controller
     public function profile()
     {
         $admin = Auth::user();
-        if (!$admin->hasRole('admin')) {
+        if (!$admin->hasRole('admin') && !$admin->isOwner()) {
             abort(403, 'AKSES DITOLAK');
         }
         return view('dashboard.admin.profile.profile', compact('admin'));
@@ -425,7 +433,7 @@ class AdminDashboardController extends Controller
     public function updateProfile(Request $request)
     {
         $user = Auth::user();
-        if (!$user->hasRole('admin')) {
+        if (!$user->hasRole('admin') && !$user->isOwner()) {
             abort(403, 'AKSES DITOLAK');
         }
         $request->validate([
@@ -445,7 +453,7 @@ class AdminDashboardController extends Controller
     public function updatePassword(Request $request)
     {
         $user = Auth::user();
-        if (!$user->hasRole('admin')) {
+        if (!$user->hasRole('admin') && !$user->isOwner()) {
             abort(403, 'AKSES DITOLAK');
         }
         $request->validate([

@@ -12,7 +12,7 @@
 
             if ($user->region) {
                 $regionSlug = $user->region->slug;
-                if ($user->hasRole('admin')) {
+                if ($user->hasRole('admin') || $user->isOwner()) {
                     $dashboardUrl = route('admin.dashboard', ['region' => $regionSlug]);
                 } elseif ($user->hasRole('kurir')) {
                     $dashboardUrl = route('kurir.dashboard', ['region' => $regionSlug]);
@@ -62,7 +62,7 @@
                     </a>
                 </li>
 
-                @role('admin')
+                @role('admin|owner')
                     {{-- Management Section (Collapsible) --}}
                     <li class="w-full mt-4" x-data="{ openManagement: true }">
                         <button @click="openManagement = !openManagement"

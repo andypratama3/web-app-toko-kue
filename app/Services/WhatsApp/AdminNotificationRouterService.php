@@ -338,7 +338,7 @@ class AdminNotificationRouterService
         $customer = $order->customer;
 
         return "🧾 *PESANAN BARU via WhatsApp*\n"
-            ."Kota: {$order->region->name}\n"
+            ."Kota: ".($order->region->name ?? 'Unknown')."\n"
             ."Invoice: *{$order->invoice_number}*\n"
             ."─────────────────\n"
             ."{$items}\n"

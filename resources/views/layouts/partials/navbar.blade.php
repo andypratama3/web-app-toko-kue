@@ -92,7 +92,7 @@
                             $region = $user->region ?? null;
                             $homeUrl = url('/dashboard');
                             if ($user && $region) {
-                                if ($user->hasRole('admin')) {
+                                if ($user->hasRole('admin') || $user->isOwner()) {
                                     $homeUrl = route('admin.dashboard', ['region' => $region]);
                                 } elseif ($user->hasRole('kurir')) {
                                     $homeUrl = route('kurir.dashboard', ['region' => $region]);
@@ -172,7 +172,7 @@
                         </div>
                         @php
                             $profileUrl = route('profile.show');
-                            if (Auth::user() && Auth::user()->hasRole('admin')) {
+                            if (Auth::user() && (Auth::user()->hasRole('admin') || Auth::user()->isOwner())) {
                                 $profileUrl = url('/admin/profile');
                             } elseif (Auth::user() && Auth::user()->hasRole('kurir')) {
                                 $profileUrl = url('/kurir/profile');

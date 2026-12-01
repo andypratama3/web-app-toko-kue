@@ -15,22 +15,64 @@ class RoleAndUserSeeder extends Seeder
     {
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
-        // Buat Roles
-        $adminRole = Role::create(['name' => 'admin']);
-        $kurirRole = Role::create(['name' => 'kurir']);
+        Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'super_admin', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'kurir', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'owner', 'guard_name' => 'web']);
 
-        // Buat Regions
-        $regionSurabaya = Region::create(['name' => 'Surabaya', 'slug' => Str::slug('Surabaya')]);
-        $regionMalang = Region::create(['name' => 'Malang', 'slug' => Str::slug('Malang')]);
-        $regionDenpasar = Region::create(['name' => 'Denpasar', 'slug' => Str::slug('Denpasar')]);
+        $regionSurabaya = Region::firstOrCreate(
+            ['slug' => Str::slug('Surabaya')],
+            ['name' => 'Surabaya', 'is_active' => true]
+        );
+        $regionMalang = Region::firstOrCreate(
+            ['slug' => Str::slug('Malang')],
+            ['name' => 'Malang', 'is_active' => true]
+        );
+        $regionDenpasar = Region::firstOrCreate(
+            ['slug' => Str::slug('Denpasar')],
+            ['name' => 'Denpasar', 'is_active' => true]
+        );
 
-        // Buat Users dengan region_id
-        User::create(['name' => 'Admin Surabaya', 'email' => 'pandanaslisbyadm@gmail.com', 'password' => bcrypt('password'), 'region_id' => $regionSurabaya->id])->assignRole($adminRole);
-        User::create(['name' => 'Admin Malang', 'email' => 'pandanaslimalangadm@gmail.com', 'password' => bcrypt('password'), 'region_id' => $regionMalang->id])->assignRole($adminRole);
-        User::create(['name' => 'Admin Denpasar', 'email' => 'pandanaslibaliadm@hmail.com', 'password' => bcrypt('password'), 'region_id' => $regionDenpasar->id])->assignRole($adminRole);
+        $adminSurabaya = User::firstOrCreate(
+            ['email' => 'pandanaslisbyadm@gmail.com'],
+            ['name' => 'Admin Surabaya', 'password' => bcrypt('password'), 'region_id' => $regionSurabaya->id]
+        );
+        $adminSurabaya->syncRoles(['admin']);
 
-        User::create(['name' => 'Kurir Surabaya', 'email' => 'kurir.surabaya@example.com', 'password' => bcrypt('password'), 'region_id' => $regionSurabaya->id])->assignRole($kurirRole);
-        User::create(['name' => 'Kurir Malang', 'email' => 'kurir.malang@example.com', 'password' => bcrypt('password'), 'region_id' => $regionMalang->id])->assignRole($kurirRole);
-        User::create(['name' => 'Kurir Denpasar', 'email' => 'kurir.denpasar@example.com', 'password' => bcrypt('password'), 'region_id' => $regionDenpasar->id])->assignRole($kurirRole);
+        $adminMalang = User::firstOrCreate(
+            ['email' => 'pandanaslimalangadm@gmail.com'],
+            ['name' => 'Admin Malang', 'password' => bcrypt('password'), 'region_id' => $regionMalang->id]
+        );
+        $adminMalang->syncRoles(['admin']);
+ 
+        $adminDenpasar = User::firstOrCreate(
+            ['email' => 'pandanaslibaliadm@hmail.com'],
+            ['name' => 'Admin Denpasar', 'password' => bcrypt('password'), 'region_id' => $regionDenpasar->id]
+        );
+        $adminDenpasar->syncRoles(['admin']);
+
+        $owner = User::firstOrCreate(
+            ['email' => 'owner@kuepandanasi.test'],
+            ['name' => 'Owner', 'password' => bcrypt('password'), 'region_id' => null]
+        );
+        $owner->syncRoles(['owner']);
+
+        $kurirSurabaya = User::firstOrCreate(
+            ['email' => 'kurir.surabaya@example.com'],
+            ['name' => 'Kurir Surabaya', 'password' => bcrypt('password'), 'region_id' => $regionSurabaya->id]
+        );
+        $kurirSurabaya->syncRoles(['kurir']);
+
+        $kurirMalang = User::firstOrCreate(
+            ['email' => 'kurir.malang@example.com'],
+            ['name' => 'Kurir Malang', 'password' => bcrypt('password'), 'region_id' => $regionMalang->id]
+        );
+        $kurirMalang->syncRoles(['kurir']);
+
+        $kurirDenpasar = User::firstOrCreate(
+            ['email' => 'kurir.denpasar@example.com'],
+            ['name' => 'Kurir Denpasar', 'password' => bcrypt('password'), 'region_id' => $regionDenpasar->id]
+        );
+        $kurirDenpasar->syncRoles(['kurir']);
     }
 }

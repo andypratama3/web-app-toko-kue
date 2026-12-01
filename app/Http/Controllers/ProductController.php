@@ -16,28 +16,30 @@ class ProductController extends Controller
 {
     public function __construct()
     {
-        $this->middleware(['auth', 'role:admin']);
+        $this->middleware(['auth', 'role:admin|owner|super_admin']);
     }
 
     public function index()
     {
         $user = Auth::user();
-        $userRegionId = $user->region_id;
+        $userRegionId = $user->isOwner() ? null : $user->region_id;
 
-        $categories = Category::whereHas('products', function ($query) use ($userRegionId) {
-            $query->visibleInRegion($userRegionId);
-        })->with(['products' => function ($query) use ($userRegionId) {
-            $query->visibleInRegion($userRegionId)
-                ->with(['variants' => function ($q) {
-                    $q->where('is_active', true);
-                }]);
-            // ->where('is_active', true);
+        $categories = Category::whereHas('products', function ($query) use ($user, $userRegionId) {
+            if (! $user->isOwner()) {
+                $query->visibleInRegion($userRegionId);
+            }
+        })->with(['products' => function ($query) use ($user, $userRegionId) {
+            if (! $user->isOwner()) {
+                $query->visibleInRegion($userRegionId);
+            }
+            $query->with(['variants' => function ($q) {
+                $q->where('is_active', true);
+            }]);
         }])->get();
 
         $all_categories = Category::all();
 
-        // Ambil nama region dari relasi
-        $regionName = $user->region->name;
+        $regionName = $user->region?->name ?? 'Semua Kota';
 
         // Kirim variabel $regionName ke view
         return view('dashboard.admin.products.index', compact('categories', 'all_categories', 'regionName'));
@@ -53,9 +55,15 @@ class ProductController extends Controller
             'variants' => 'required|array|min:1',
             'variants.*.name' => 'required|string|max:255',
             'variants.*.price' => 'required|integer|min:1|max:100000000',
+            'region_id' => 'nullable|integer|exists:regions,id',
         ]);
 
-        DB::transaction(function () use ($request) {
+        $user = Auth::user();
+        $regionId = $user->isOwner()
+            ? ($request->input('region_id') ?: $user->region_id)
+            : $user->region_id;
+
+        DB::transaction(function () use ($request, $regionId) {
             // HAPUS BARIS-BARIS INI:
             // $image = $request->file('image');
             // $imageName = uniqid() . '_' . time() . '.' . $image->getClientOriginalExtension();
@@ -67,7 +75,7 @@ class ProductController extends Controller
             $product = Product::create([
                 'name' => $request->name,
                 'category_id' => $request->category_id,
-                'region_id' => Auth::user()->region_id,
+                'region_id' => $regionId,
                 'description' => $request->description,
                 'image_path' => $imagePath, // Path yang disimpan sudah benar: "products/namafile.jpg"
                 'tag' => $request->tag,
@@ -86,7 +94,7 @@ class ProductController extends Controller
     {
         // Pastikan admin hanya bisa melihat produk di regionnya sendiri
         // Produk global (region NULL, katalog resmi) boleh dikelola semua admin.
-        if (! is_null($product->region_id) && (int) $product->region_id !== (int) Auth::user()->region_id) {
+        if (! is_null($product->region_id) && ! Auth::user()->canAccessRegion($product->region_id)) {
             abort(403);
         }
 
@@ -97,7 +105,7 @@ class ProductController extends Controller
     public function update(Request $request, Product $product)
     {
         // Produk global (region NULL, katalog resmi) boleh dikelola semua admin.
-        if (! is_null($product->region_id) && (int) $product->region_id !== (int) Auth::user()->region_id) {
+        if (! is_null($product->region_id) && ! Auth::user()->canAccessRegion($product->region_id)) {
             abort(403);
         }
 
@@ -175,7 +183,7 @@ class ProductController extends Controller
     public function destroy(Product $product)
     {
         // Produk global (region NULL, katalog resmi) boleh dikelola semua admin.
-        if (! is_null($product->region_id) && (int) $product->region_id !== (int) Auth::user()->region_id) {
+        if (! is_null($product->region_id) && ! Auth::user()->canAccessRegion($product->region_id)) {
             abort(403);
         }
 

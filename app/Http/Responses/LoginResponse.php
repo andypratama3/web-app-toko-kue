@@ -25,7 +25,7 @@ class LoginResponse implements LoginResponseContract
         } else {
             $regionSlug = strtolower($user->region->name);
             
-            if ($user->hasRole('admin')) {
+            if ($user->hasRole('admin') || $user->isOwner()) {
                 $redirectUrl = route('admin.dashboard', ['region' => $regionSlug]);
             } elseif ($user->hasRole('kurir')) {
                 $redirectUrl = route('kurir.dashboard', ['region' => $regionSlug]);

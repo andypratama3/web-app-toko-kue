@@ -24,7 +24,7 @@ class PeformaKurirController extends Controller
     {
         try {
             $admin = auth()->user();
-            $regionId = $admin->region_id;
+            $regionId = $admin->isOwner() ? null : $admin->region_id;
 
             /**
              * =========================
@@ -47,7 +47,7 @@ class PeformaKurirController extends Controller
              * =========================
              */
             $orders = Order::with(['items', 'customer', 'createdBy'])
-                ->where('region_id', $regionId)
+                ->when($regionId !== null, fn ($q) => $q->where('region_id', $regionId))
                 ->where('status', 'diverifikasi_admin')
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->get();
@@ -134,7 +134,7 @@ class PeformaKurirController extends Controller
     {
         try {
             $admin = auth()->user();
-            $regionId = $admin->region_id;
+            $regionId = $admin->isOwner() ? null : $admin->region_id;
 
             $dates = explode(' - ', $request->daterange ?? '');
 
@@ -148,7 +148,7 @@ class PeformaKurirController extends Controller
 
             $orders = Order::with(['items', 'customer', 'createdBy'])
                 ->where('created_by_user_id', $id)
-                ->where('region_id', $regionId)
+                ->when($regionId !== null, fn ($q) => $q->where('region_id', $regionId))
                 ->where('status', 'diverifikasi_admin')
                 ->whereBetween('created_at', [$startDate, $endDate])
                 ->get();
@@ -231,7 +231,7 @@ class PeformaKurirController extends Controller
     public function index(Request $request)
     {
         $admin = auth()->user();
-        $regionId = $admin->region_id;
+        $regionId = $admin->isOwner() ? null : $admin->region_id;
 
         $dates = explode(' - ', $request->daterange ?? '');
 
@@ -244,7 +244,7 @@ class PeformaKurirController extends Controller
             : Carbon::now()->toDateString();
 
 
-        $orders = \App\Models\Order::where('region_id', $regionId)
+        $orders = \App\Models\Order::when($regionId !== null, fn ($q) => $q->where('region_id', $regionId))
             ->where('status', 'diverifikasi_admin')
             ->when($startDate && $endDate, function ($q) use ($startDate, $endDate) {
                 $q->whereBetween('created_at', [
@@ -302,6 +302,9 @@ class PeformaKurirController extends Controller
      */
     public function show($kurir)
     {
+        $kurirModel = User::findOrFail($kurir);
+        abort_unless(auth()->user()->canAccessRegion($kurirModel->region_id), 403, 'AKSES DITOLAK');
+
         // Untuk sementara return view kosong dengan parameter kurir
         // Nanti akan diisi dengan logika untuk menampilkan detail peforma kurir tertentu
         return view('dashboard.admin.peforma-kurir.peforma-kurir', compact('kurir'));

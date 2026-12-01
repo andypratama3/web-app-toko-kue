@@ -6,7 +6,6 @@ use App\Enums\OrderBotConversationState;
 use App\Models\Region;
 use App\Models\User;
 use App\Models\WhatsAppConversation;
-use App\Services\WhatsApp\ConversationRegionResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -94,7 +93,7 @@ class ChatConversationActionsTest extends TestCase
             ->assertDontSee($otherConversation->phone_number);
     }
 
-    public function test_admin_can_view_all_branches_with_all_filter(): void
+    public function test_admin_cannot_view_all_branches_with_all_filter(): void
     {
         $otherRegion = Region::create(['name' => 'Surabaya', 'slug' => 'surabaya']);
         $otherConversation = WhatsAppConversation::create([
@@ -108,10 +107,10 @@ class ChatConversationActionsTest extends TestCase
             ->get(route('admin.chat.index', ['region' => 'all']))
             ->assertOk()
             ->assertSee($this->conversation->phone_number)
-            ->assertSee($otherConversation->phone_number);
+            ->assertDontSee($otherConversation->phone_number);
     }
 
-    public function test_admin_can_filter_by_specific_branch(): void
+    public function test_admin_cannot_filter_by_specific_branch(): void
     {
         $otherRegion = Region::create(['name' => 'Surabaya', 'slug' => 'surabaya']);
         $otherConversation = WhatsAppConversation::create([
@@ -124,11 +123,11 @@ class ChatConversationActionsTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.chat.index', ['region' => $otherRegion->id]))
             ->assertOk()
-            ->assertSee($otherConversation->phone_number)
-            ->assertDontSee($this->conversation->phone_number);
+            ->assertSee($this->conversation->phone_number)
+            ->assertDontSee($otherConversation->phone_number);
     }
 
-    public function test_admin_can_act_on_conversation_of_other_branch(): void
+    public function test_admin_cannot_act_on_conversation_of_other_branch(): void
     {
         $otherRegion = Region::create(['name' => 'Surabaya', 'slug' => 'surabaya']);
         $otherConversation = WhatsAppConversation::create([
@@ -140,12 +139,12 @@ class ChatConversationActionsTest extends TestCase
 
         $this->actingAs($this->admin)
             ->post(route('admin.chat.close', $otherConversation->id))
-            ->assertRedirect();
+            ->assertForbidden();
 
-        $this->assertSame('closed', $otherConversation->fresh()->status);
+        $this->assertSame('active', $otherConversation->fresh()->status);
     }
 
-    public function test_admin_can_assign_conversation_to_branch_manually(): void
+    public function test_admin_cannot_assign_conversation_to_branch_manually(): void
     {
         $otherRegion = Region::create(['name' => 'Surabaya', 'slug' => 'surabaya']);
 
@@ -153,14 +152,11 @@ class ChatConversationActionsTest extends TestCase
             ->patch(route('admin.chat.region', $this->conversation->id), [
                 'region_id' => $otherRegion->id,
             ])
-            ->assertRedirect();
+            ->assertForbidden();
 
         $fresh = $this->conversation->fresh();
 
-        $this->assertSame($otherRegion->id, (int) $fresh->region_id);
-        $this->assertSame(
-            ConversationRegionResolver::SOURCE_MANUAL,
-            $fresh->getContext('branch_source')
-        );
+        $this->assertSame($this->region->id, (int) $fresh->region_id);
+        $this->assertNull($fresh->getContext('branch_source'));
     }
 }

@@ -16,7 +16,7 @@ class OrderController extends Controller
 {
     private function isSuperAdmin($user): bool
     {
-        return $user && method_exists($user, 'hasRole') && ($user->hasRole('super_admin') || $user->hasRole('Super Admin'));
+        return $user && method_exists($user, 'isOwner') && $user->isOwner();
     }
 
     private function ordersQueryForUser($user)

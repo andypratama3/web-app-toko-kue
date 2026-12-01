@@ -542,4 +542,68 @@ vendor/bin/pint (2 file)  PASS
 Kegagalan `AdminChatReplyTest` pre-existing — deprecation PHP 8.5
 `SessionHandlerInterface::create_sid()`, tidak terkait perubahan ini.
 
+## Audit temuan tambahan — fase LOW (2026-11-30)
 
+### Bug nyata yang diperbaiki
+
+1. **F3 — `ProcessWhatsAppBroadcastJob` tanpa retry** — job broadcast tidak punya batas
+   `tries`/`backoff`; kegagalan API Meta → job stuck forever, tidak pernah retry. Lokasi:
+   `app/Jobs/ProcessWhatsAppBroadcastJob.php`.
+   - Diterapkan: `tries=3`, `timeout=3600`, `backoff=[5,15,45]`, `failed()` menandai broadcast
+     `failed` hanya bila `status==='processing'`.
+2. **F4 — `OrderBotService` menulis `status='active'` pada dua jalur** — setiap restart
+   percakapan atau reset stale, bot menulis `status='active'`. Ini menimpa `status='closed'`
+   yang diset admin, sehingga konversi `closed` batal. Lokasi: `OrderBotService` di
+   `resetContextPreservingCity()` (restart/reset) dan `resetConversationIfStale()` (stale reset).
+   - Diterapkan: dua penulis `status` dihapus; `status` hanya di-set admin (`resumeConversation`
+     membuka, `closeConversation` menutup).
+3. **M1 — `WhatsAppMessageReceived` dispatched sebelum bot jalan** — dispatch di
+   `ProcessWhatsAppWebhookJob:218` (sebelum `handleMessage`) → listener
+   `NotifyAdminOfEscalatedIncomingMessage` return early karena `current_state` masih
+   `AWAITING_ORDER_FORM`, bukan `ESCALATED_TO_HUMAN`. Eskalasi ke manusia tidak mengirim
+   notifikasi admin. Lokasi: `app/Jobs/ProcessWhatsAppWebhookJob.php:239` (lama).
+   - Diterapkan: dispatch dipindah ke setelah `handleMessage`/`handleLocationMessage`, listener
+     sekarang membaca `current_state` final (mis. `ESCALATED_TO_HUMAN`).
+4. **L1 — `App\Livewire\Homepage` mati, tidak pernah di-route** — kelas ada tapi tidak
+   digunakan di route manapun; `resources/views/livewire/homepage.blade.php` dipakai sebagai
+   blade biasa via `view('livewire.homepage')` di `routes/web.php:52`, bukan komponen
+   Livewire. Lokasi: `app/Livewire/Homepage.php`.
+   - Diterapkan: kelas dihapus; view tetap (dirender sebagai blade).
+5. **L2 — `.env.example` dengan nilai kosong pada variabel yang dikonsumsi aplikasi** — enam
+   variabel Meta/Bot (`META_VERIFY_TOKEN`, `META_PHONE_NUMBER_ID`, `META_ACCESS_TOKEN`,
+   `META_WEBHOOK_SECRET`, `BOT_ADMIN_PHONE`, `META_WABA_ID`) kosong di `.env.example`.
+   Aplikasi crash atau error saat membaca variabel kosong. Konfirmasi dari
+   `config/services.php` dan `config/bot.php`. Lokasi: `.env.example:64-78`.
+   - Diterapkan: keenam variabel diisi `change-me-on-setup`; `META_OWNER_NOTIFY_TEMPLATE`
+     tetap kosong (fitur fallback teks biasa valid).
+6. **L3 — tiga artefak teams mati menyumbat `view:cache`** — `MustVerifyEmail` dikomentari
+   di `User.php`; `Features::teams()` dikomentari di `config/jetstream.php`. View
+   `verify-email.blade.php`, komponen `switchable-team.blade.php`, dan blok teams di
+   `navigation-menu.blade.php` tidak pernah dirender, tetapi `<x-switchable-team>` tetap
+   diresolusi `ComponentTagCompiler` saat kompilasi → `view:cache` gagal dengan
+   `Unable to locate a class or view for component [switchable-team]`. Lokasi:
+   `resources/views/auth/verify-email.blade.php`, `resources/views/components/switchable-team.blade.php`,
+   `resources/views/navigation-menu.blade.php:22-72` dan `:184-215`.
+   - Diterapkan: verifikasi-email blade dihapus, middleware `verified` dihapus dari
+     `routes/web.php`, komponen switchable-team dihapus, dua blok teams di navigation-menu
+     dihapus.
+
+### Sengaja tidak diubah (risiko tersisa)
+
+- `closeConversation()` di `OrderBotService` tidak menyinkronkan `current_state` ke `CLOSED`
+  atau `CANCELLED` — status `'closed'` cukup untuk menutup bot, tapi state tidak konsisten
+  jika ada logic berbasis `current_state` di masa depan.
+- Jalur closed-status (guard `status != 'closed'`) belum diterapkan pada semua endpoint
+  — `handleMessage` sudah diam, tapi konsekuensi penuh bergantung pada tes yang ada.
+- `EnsureEmailIsVerified` middleware tetap di `Kernel.php` though inert tanpa route yang
+  memakainya (middleware `verified` sudah dihapus dari route groups).
+
+### Bukti
+
+```
+php -l (webhook job, bot service, web routes)   PASS
+php artisan route:list                            156 routes
+php artisan test --compact (5 file WA)           40 passed (95 assertions), 1.90s
+php artisan view:cache                            Blade templates cached successfully.
+view("livewire.homepage")                        144461 bytes (render OK)
+```

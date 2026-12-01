@@ -138,13 +138,9 @@ class DeliveryZoneController extends Controller
         return redirect()->route('admin.delivery-zones.index')->with('success', 'Zona pengiriman berhasil dihapus.');
     }
 
-    /**
-     * Super admin sesiapa pun (Spatie role), bukan kolom `users.role`
-     * yang memang tidak ada di skema.
-     */
     protected function isSuperAdmin(?\App\Models\User $user): bool
     {
-        return $user !== null && $user->hasRole('super_admin');
+        return $user !== null && $user->isOwner();
     }
 
     protected function invalidateCache(?int $regionId): void

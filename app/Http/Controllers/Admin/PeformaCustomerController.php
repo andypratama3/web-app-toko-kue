@@ -18,7 +18,7 @@ class PeformaCustomerController extends Controller
     public function exportPdf(Request $request)
     {
         $admin = auth()->user();
-        $regionId = $admin->region_id;
+        $regionId = $admin->isOwner() ? null : $admin->region_id;
 
         $year = $request->input('year', now()->year);
         $month = $request->input('month', now()->month);
@@ -57,14 +57,13 @@ class PeformaCustomerController extends Controller
             $endDate = $now;
         }
 
-        // Ambil region admin yang sedang login
-        $regionId = auth()->user()->region_id;
+        $user = auth()->user();
+        $regionId = $user->isOwner() ? null : $user->region_id;
 
-        // Ambil data total pembelian per customer untuk region tertentu
         $orders = DB::table('orders')
             ->select('customer_id', DB::raw('SUM(total_amount) as total_pembelian'))
             ->whereBetween('created_at', [$startDate, $endDate])
-            ->where('region_id', $regionId)
+            ->when($regionId !== null, fn ($q) => $q->where('region_id', $regionId))
             ->groupBy('customer_id')
             ->get();
 
@@ -73,7 +72,7 @@ class PeformaCustomerController extends Controller
             ->join('orders', 'order_returns.order_id', '=', 'orders.id')
             ->select('orders.customer_id', DB::raw('SUM(order_returns.total_amount_returned) as total_retur'))
             ->whereBetween('order_returns.created_at', [$startDate, $endDate])
-            ->where('orders.region_id', $regionId)
+            ->when($regionId !== null, fn ($q) => $q->where('orders.region_id', $regionId))
             ->groupBy('orders.customer_id')
             ->get();
 
@@ -86,7 +85,7 @@ class PeformaCustomerController extends Controller
 
         // Ambil nama customer dan kategori, filter region
         $customers = Customer::whereIn('id', $customerIds)
-            ->where('region_id', $regionId)
+            ->when($regionId !== null, fn ($q) => $q->where('region_id', $regionId))
             ->with('category')
             ->get()
             ->keyBy('id');
@@ -199,6 +198,9 @@ class PeformaCustomerController extends Controller
      */
     public function show($customer)
     {
+        $customerModel = Customer::findOrFail($customer);
+        abort_unless(auth()->user()->canAccessRegion($customerModel->region_id), 403, 'AKSES DITOLAK');
+
         // Untuk sementara return view kosong dengan parameter customer
         // Nanti akan diisi dengan logika untuk menampilkan detail peforma customer tertentu
         return view('dashboard.admin.peforma-customer.peforma-customer', compact('customer'));

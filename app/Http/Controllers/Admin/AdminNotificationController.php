@@ -14,9 +14,11 @@ class AdminNotificationController extends Controller
         $user = Auth::user();
 
         $notifications = AdminNotification::with(['order', 'region'])
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('region_id', $user->region_id);
+            ->when(! $user->isOwner(), function ($query) use ($user) {
+                $query->where(function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                      ->orWhere('region_id', $user->region_id);
+                });
             })
             ->when($request->read === 'true', function ($q) {
                 $q->where('is_read', true);
@@ -35,9 +37,11 @@ class AdminNotificationController extends Controller
         $user = Auth::user();
 
         AdminNotification::where('is_read', false)
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('region_id', $user->region_id);
+            ->when(! $user->isOwner(), function ($query) use ($user) {
+                $query->where(function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                      ->orWhere('region_id', $user->region_id);
+                });
             })
             ->update(['is_read' => true]);
 
@@ -53,9 +57,11 @@ class AdminNotificationController extends Controller
         }
 
         return AdminNotification::unread()
-            ->where(function ($q) use ($user) {
-                $q->where('user_id', $user->id)
-                  ->orWhere('region_id', $user->region_id);
+            ->when(! $user->isOwner(), function ($query) use ($user) {
+                $query->where(function ($q) use ($user) {
+                    $q->where('user_id', $user->id)
+                      ->orWhere('region_id', $user->region_id);
+                });
             })
             ->count();
     }

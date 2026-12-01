@@ -15,8 +15,12 @@ class ProcessWhatsAppBroadcastJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 1;
+    public int $tries = 3;
+
     public int $timeout = 3600;
+
+    /** Backoff eksponensial (detik) antar percobaan. */
+    public array $backoff = [5, 15, 45];
 
     public int $broadcastId;
     public int $page;
