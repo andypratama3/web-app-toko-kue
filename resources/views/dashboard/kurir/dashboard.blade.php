@@ -195,11 +195,11 @@
 
     ?>
     <div class="w-full max-w full">
-        <div class="flex flex-wrap gap-6 -mx-3">
+        <div class="flex flex-wrap gap-4 -mx-3 sm:gap-6">
             <div class="w-full max-w-full px-3 space-y-4 lg:flex-nome">
                 <div class="mb-6">
                     <div
-                        class="relative flex flex-col flex-none max-w-full gap-4 p-6 px-6 py-6 overflow-hidden border shadow-2xl rounded-3xl xl:gap-0 bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-slate-800 dark:via-slate-700 dark:to-slate-800 border-amber-100 dark:border-slate-600">
+                        class="relative flex flex-col flex-none max-w-full gap-4 p-4 overflow-hidden border shadow-2xl sm:p-5 md:p-6 rounded-3xl xl:gap-0 bg-gradient-to-br from-amber-50 via-orange-50 to-yellow-50 dark:from-slate-800 dark:via-slate-700 dark:to-slate-800 border-amber-100 dark:border-slate-600">
                         <div class="absolute top-0 right-0 w-32 h-32 opacity-10">
                             <div
                                 class="w-full h-full transform rotate-45 translate-x-8 -translate-y-8 rounded-full bg-gradient-to-br from-yellow-400 to-orange-500">
@@ -369,7 +369,7 @@
             <div class="w-full max-w-full px-3 mt-0 mb-2 lg:mb-0 lg:flex-none">
                 <div
                     class="relative flex flex-col min-w-0 overflow-hidden break-words border border-gray-100 shadow-2xl bg-gradient-to-br from-white to-gray-50 dark:from-slate-800 dark:to-slate-900 rounded-3xl bg-clip-border dark:border-slate-700">
-                    <div class="p-6 pb-4 mb-0 rounded-t-4">
+                    <div class="p-4 pb-4 mb-0 sm:p-5 md:p-6 rounded-t-4">
                         <div class="flex-1">
                             @if (Auth::user()->note)
                                 <div class="flex items-center mb-4">
@@ -408,7 +408,7 @@
             <div class="w-full max-w-full px-3 mt-0 lg:flex-none">
                 <div
                     class="relative overflow-hidden bg-white border border-gray-100 shadow-2xl rounded-3xl dark:bg-slate-800 dark:border-slate-700">
-                    <div class="p-6">
+                    <div class="p-4 sm:p-5 md:p-6">
                         <div class="flex flex-wrap items-center justify-between gap-4 mb-2">
                             <div class="flex flex-col">
                                 <h6 class="flex items-center gap-2 text-lg font-bold text-gray-800 dark:text-white">
@@ -470,7 +470,7 @@
                     </div>
                     <div class="flex-auto p-4 pt-0">
                         <div class="overflow-x-auto">
-                            <div class="relative min-w-[700px] h-[250px] lg:h-[300px]">
+                            <div class="relative h-[250px] md:min-w-[700px] lg:h-[300px]">
                                 <canvas id="ordersChart"></canvas>
                             </div>
                         </div>
@@ -485,7 +485,7 @@
                     <div class="w-full max-w-full px-3 mt-0 lg:flex-none">
                         <div
                             class="relative flex flex-col min-w-0 mb-4 overflow-hidden break-words border border-gray-100 shadow-2xl bg-gradient-to-br from-white to-gray-50 dark:from-slate-800 dark:to-slate-900 rounded-3xl bg-clip-border dark:border-slate-700">
-                            <div class="p-6 pb-0 mb-0 rounded-t-3xl">
+                            <div class="p-4 pb-0 mb-0 sm:p-5 md:p-6 rounded-t-3xl">
                                 <div class="flex items-center justify-between">
                                     <h5 class="mb-1 text-xl font-bold text-gray-800 dark:text-white">🎯 Latest Orders
                                     </h5>

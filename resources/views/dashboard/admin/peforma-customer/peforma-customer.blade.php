@@ -4,9 +4,9 @@
 
 @section('content')
 
-<div class="w-full p-6 bg-white rounded-lg shadow dark:bg-gray-800 min-h-[715px]">
+<div class="w-full p-3 bg-white rounded-lg shadow sm:p-4 md:p-6 dark:bg-gray-800 min-h-[715px]">
     <div class="flex flex-col gap-4 mb-4 md:flex-row md:items-center md:justify-between">
-        <h2 class="mb-2 text-2xl font-bold text-gray-800 dark:text-white md:mb-0">Peforma Customer</h2>
+        <h2 class="mb-2 text-xl font-bold text-gray-800 dark:text-white sm:text-2xl md:mb-0">Peforma Customer</h2>
         <form method="GET" class="flex flex-row flex-wrap items-center gap-2">
             <div class="relative">
                 <select name="month" class="px-4 py-1 pr-8 text-sm border rounded appearance-none focus:ring focus:ring-blue-200">
@@ -22,8 +22,9 @@
                     @endforeach
                 </select>
             </div>
-            <button type="submit" class="px-3 py-1 text-sm font-semibold text-white bg-blue-600 rounded hover:bg-blue-700">Lihat</button>
-            <a href="{{ route('admin.peforma-customer.export.pdf', ['month' => $selectedMonth, 'year' => $selectedYear]) }}" target="_blank" class="flex items-center px-3 py-1 text-sm font-semibold text-white bg-orange-500 rounded hover:bg-orange-600"><i class="mr-1 fas fa-file-export"></i> Export</a>
+            <button type="submit" class="admin-touch-target px-3 py-1 text-sm font-semibold text-white bg-blue-600 rounded hover:bg-blue-700">Lihat</button>
+            <a href="{{ route('admin.peforma-customer.export.pdf', ['month' => $selectedMonth, 'year' => $selectedYear]) }}" target="_blank" class="admin-touch-target flex items-center px-3 py-1 text-sm font-semibold text-white bg-orange-500 rounded hover:bg-orange-600"><i class="mr-1 fas fa-file-export"></i> Export</a>
+        </form>
     </div>
 
 
@@ -42,8 +43,8 @@
     <div class="mb-4 font-semibold text-gray-600 dark:text-gray-300">
         Ranking Peforma Customer Bulan {{ $bulan ?? '' }}
     </div>
-    <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 table-fixed dark:divide-gray-700">
+    <x-admin.responsive-table>
+        <table class="admin-table min-w-full divide-y divide-gray-200 md:table-fixed dark:divide-gray-700">
             <thead class="bg-gray-100 dark:bg-gray-700">
                 <tr>
                     <th class="w-24 px-4 py-2 text-xs font-bold text-center text-gray-700 uppercase dark:text-gray-200">Rank</th>
@@ -56,7 +57,7 @@
             <tbody class="bg-white divide-y divide-gray-200 dark:bg-gray-800 dark:divide-gray-200">
                 @forelse($ranking as $row)
                 <tr>
-                    <td class="px-4 py-2 font-bold text-center">
+                    <td data-label="Rank" class="px-4 py-2 font-bold text-center">
                         @if($row->peringkat == 1)
                         🥇
                         @elseif($row->peringkat == 2)
@@ -67,10 +68,10 @@
                         {{ $row->peringkat }}
                         @endif
                     </td>
-                    <td class="px-4 py-2 text-center">{{ $row->nama_customer }}</td>
-                    <td class="px-4 py-2 text-center">Rp. {{ number_format($row->total_pembelian, 0, ',', '.') }}</td>
-                    <td class="px-4 py-2 text-center">Rp. {{ number_format($row->total_retur, 0, ',', '.') }}</td>
-                    <td class="px-4 py-2 text-center">{{ $row->skor_akhir }}</td>
+                    <td data-label="Customer" class="px-4 py-2 text-center">{{ $row->nama_customer }}</td>
+                    <td data-label="Total Pembelian" class="px-4 py-2 text-center">Rp. {{ number_format($row->total_pembelian, 0, ',', '.') }}</td>
+                    <td data-label="Total Retur" class="px-4 py-2 text-center">Rp. {{ number_format($row->total_retur, 0, ',', '.') }}</td>
+                    <td data-label="Skor Akhir" class="px-4 py-2 text-center">{{ $row->skor_akhir }}</td>
                 </tr>
                 @empty
                 <tr>
@@ -79,7 +80,7 @@
                 @endforelse
             </tbody>
         </table>
-    </div>
+    </x-admin.responsive-table>
     <div class="mt-4">
         {{ $ranking->withQueryString()->links() }}
     </div>

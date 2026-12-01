@@ -694,7 +694,8 @@ body {
 
     .admin-table td {
         display: flex;
-        gap: 0.75rem;
+        flex-wrap: wrap;
+        gap: 0.5rem 0.75rem;
         align-items: flex-start;
         justify-content: space-between;
         padding: 0.375rem 0;
@@ -702,6 +703,9 @@ body {
         text-align: left !important;
         /* lepaskan nowrap yang dipakai di desktop */
         white-space: normal !important;
+        /* nilai panjang (invoice, email, alamat) dipecah supaya tidak
+           memaksa lebar kartu dan terpotong di tepi layar */
+        overflow-wrap: anywhere;
     }
 
     .admin-table td + td {
@@ -721,6 +725,34 @@ body {
         letter-spacing: 0.025em;
     }
 
+    /* --- sel AKSI ---------------------------------------------------
+       Tombol aksi beberapa buah tidak cukup di sisa 62% lebar kartu:
+       tiap tombol menyusut sampai teksnya jadi satu huruf per baris.
+       Label dibuat satu baris penuh, tombol mengalir di bawahnya dan
+       membungkus ke baris berikut tanpa menyusut. */
+    .admin-table td[data-label="Aksi"] {
+        justify-content: flex-start;
+        gap: 0.5rem;
+    }
+
+    .admin-table td[data-label="Aksi"]::before {
+        flex: 0 0 100%;
+    }
+
+    .admin-table td[data-label="Aksi"] > * {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
+        white-space: nowrap;
+        word-break: normal;
+        overflow-wrap: normal;
+    }
+
+    /* grup aksi yang sudah punya wrapper flex (mis. pilih kurir + tugaskan) */
+    .admin-table td[data-label="Aksi"] > .flex {
+        flex-wrap: wrap;
+    }
+
     /* nilai sel: boleh panjang, membungkus, tidak memaksa lebar */
     .admin-table td > * {
         min-width: 0;
@@ -737,10 +769,11 @@ body {
         content: none;
     }
 
-    /* tombol aksi tetap rata kanan */
+    /* label & tombol aksi rata kiri: tombol mengalir dari kiri ke kanan
+       lalu membungkus, bukan diperas di sisa lebar kartu */
     .admin-table td[data-label="Aksi"],
     .admin-table td[data-label="Aksi"]::before {
-        text-align: right;
+        text-align: left;
     }
 
     .admin-table .relative.inline-block {

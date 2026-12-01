@@ -37,9 +37,9 @@
 
     <!-- Welcome Card Section -->
     <div class="p-3 sm:p-4 md:p-6">
-        <div class="p-6 bg-green-100 rounded-lg shadow dark:bg-slate-800 dark:shadow-xl">
+        <div class="p-4 bg-green-100 rounded-lg shadow sm:p-6 dark:bg-slate-800 dark:shadow-xl">
             <div>
-                <h2 class="text-2xl font-bold text-gray-800 dark:text-white">
+                <h2 class="text-xl font-bold text-gray-800 dark:text-white sm:text-2xl">
                     Hai, {{ $greeting }} <span
                         class="text-violet-600 dark:text-violet-400">{{ $user->name ?? 'User' }}</span>! {{ $icon }}
                 </h2>
@@ -53,7 +53,7 @@
     <!-- Stats Cards Section -->
     <div class="p-3 sm:p-4 md:p-6">
         <h2 class="mb-4 text-xl font-semibold text-gray-900 dark:text-white sm:text-2xl">💰 Resume Hari Ini</h2>
-        <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
             <div
                 class="relative flex flex-col min-w-0 break-words bg-white shadow-xl dark:bg-slate-800 dark:shadow-xl rounded-2xl bg-clip-border">
                 <div class="flex-auto p-4">
@@ -220,7 +220,7 @@
     </div>
 
     <!-- Chart Section -->
-    <div class="flex flex-col gap-6 p-6">
+    <div class="flex flex-col gap-4 p-3 sm:gap-6 sm:p-4 md:p-6">
 
         <div
             class="relative overflow-hidden bg-white border border-gray-100 shadow-2xl rounded-3xl dark:bg-slate-800 dark:border-slate-700">
@@ -233,7 +233,7 @@
                         </h6>
                         <p class="text-sm text-gray-500 dark:text-gray-400">📆 {{ $dateRangeText }}</p>
                     </div>
-                    <div class="flex items-center gap-4">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <div class="flex items-center">
                             <span class="w-3 h-3 mr-2 bg-blue-500 rounded-full"></span>
                             <span class="mr-1 text-sm font-medium text-gray-600 dark:text-gray-300">Total </span>
@@ -299,9 +299,9 @@
                         </div>
                     </div>
                 </div>
-                <div class="flex-auto p-4 pt-0">
-                    <div>
-                        <canvas id="adminOrdersChart" class="h-[250px] lg:h-[300px]"></canvas>
+                <div class="flex-auto p-0 pt-0 sm:p-4 sm:pt-0">
+                    <div class="relative h-[220px] sm:h-[250px] lg:h-[300px]">
+                        <canvas id="adminOrdersChart"></canvas>
                     </div>
                 </div>
             </div>
@@ -322,7 +322,7 @@
                         </p>
                     </div>
 
-                    <div class="flex items-center gap-4">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                         <div class="flex items-center">
                             <span class="w-3 h-3 mr-2 bg-purple-500 rounded-full"></span>
                             <span class="mr-1 text-sm font-medium text-gray-600 dark:text-gray-300">
@@ -403,8 +403,10 @@
                     </div>
                 </div>
 
-                <div class="flex-auto p-4 pt-0">
-                    <canvas id="visitChart" class="h-[250px] lg:h-[300px]"></canvas>
+                <div class="flex-auto p-0 pt-0 sm:p-4 sm:pt-0">
+                    <div class="relative h-[220px] sm:h-[250px] lg:h-[300px]">
+                        <canvas id="visitChart"></canvas>
+                    </div>
                 </div>
             </div>
         </div>
@@ -433,8 +435,8 @@
                 </div>
 
                 {{-- Konten Tabel --}}
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
+                <x-admin.responsive-table>
+                    <table class="admin-table w-full text-sm text-left text-gray-500 dark:text-gray-400">
                         <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400">
                             <tr>
                                 <th scope="col" class="px-4 py-3 w-[5%] text-center">No.</th>
@@ -446,15 +448,15 @@
                         <tbody>
                             @forelse($couriers as $kurir)
                                 <tr class="border-b dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700">
-                                    <td class="px-4 py-3 font-medium text-center text-gray-900 dark:text-white">
+                                    <td data-label="No." class="px-4 py-3 font-medium text-center text-gray-900 dark:text-white">
                                         {{ ($couriers->currentPage() - 1) * $couriers->perPage() + $loop->iteration }}
                                     </td>
-                                    <th scope="row"
-                                        class="px-4 py-3 font-medium text-gray-900 whitespace-nowrap dark:text-white">
+                                    <td data-label="Kurir"
+                                        class="px-4 py-3 font-medium text-gray-900 md:whitespace-nowrap dark:text-white">
                                         {{ $kurir->name }}
-                                    </th>
-                                    <td class="px-4 py-3">{{ $kurir->email }}</td>
-                                    <td class="px-4 py-3 text-center">
+                                    </td>
+                                    <td data-label="Email" class="px-4 py-3">{{ $kurir->email }}</td>
+                                    <td data-label="Status" class="px-4 py-3 text-center">
                                         <span
                                             class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded dark:bg-green-900 dark:text-green-300">
                                             Aktif
@@ -470,7 +472,7 @@
                             @endforelse
                         </tbody>
                     </table>
-                </div>
+                </x-admin.responsive-table>
 
                 {{-- Navigasi Paginasi --}}
                 <nav class="flex justify-end w-full pt-4 mt-auto" aria-label="Table navigation">
