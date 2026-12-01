@@ -1907,6 +1907,25 @@ Agar arah pengiriman tepat, silakan kirim pin GPS lokasi Anda atau ketik alamat 
         }
 
         if ($choice < 1 || $choice > count($options)) {
+            // Terima nama varian/produk sebagai alternatif angka ("Besar", "Kecil").
+            $lc = trim(mb_strtolower($text));
+            $found = null;
+            foreach ($options as $i => $opt) {
+                $label = mb_strtolower($opt['label'] ?? '');
+                if ($lc === $label || str_starts_with($label, $lc)) {
+                    if ($found !== null) {
+                        $found = null;
+                        break;
+                    }
+                    $found = $i + 1;
+                }
+            }
+            if ($found) {
+                $choice = $found;
+            }
+        }
+
+        if ($choice < 1 || $choice > count($options)) {
             $this->metaService->sendText($conversation->phone_number,
                 'Pilih angka 1–'.count($options).' sesuai daftar di atas, atau ketik *BATAL* untuk membatalkan.'
             );
